@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Смачна Україна - Рецепти</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #ffffff);
+            --text-color: var(--tg-theme-text-color, #222222);
+            --hint-color: var(--tg-theme-hint-color, #777777);
+            --link-color: var(--tg-theme-link-color, #2481cc);
+            --button-color: var(--tg-theme-button-color, #2481cc);
+            --button-text-color: var(--tg-theme-button-text-color, #ffffff);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .recipe-card {
+            background-color: var(--secondary-bg);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .recipe-card:active {
+            transform: scale(0.97);
+        }
+        #recipe-detail {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--bg-color);
+            z-index: 100;
+            overflow-y: auto;
+        }
+        #recipe-detail.active { display: block; }
+        .tg-button {
+            background-color: var(--button-color);
+            color: var(--button-text-color);
+        }
+    </style>
+</head>
+<body class="p-0 m-0">
+
+    <div id="main-screen" class="p-4 pb-10">
+        <header class="flex items-center justify-center mb-6">
+            <span class="text-4xl mr-3">🇺🇦</span>
+            <h1 class="text-2xl font-extrabold text-center">Смачна Україна</h1>
+        </header>
+        
+        <div id="recipes-grid" class="grid grid-cols-2 gap-4">
+            </div>
+    </div>
+
+    <div id="recipe-detail" class="animate-fade-in">
+        <div class="relative w-full h-64 overflow-hidden">
+            <img id="detail-image" src="" alt="" class="w-full h-full object-cover">
+            <button onclick="closeRecipe()" class="absolute top-4 left-4 bg-black/50 text-white rounded-full p-2 w-10 h-10 flex items-center justify-center backdrop-blur-sm">
+                ✕
+            </button>
+            <div class="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-black/80 to-transparent p-4 flex items-end">
+                <h2 id="detail-title" class="text-3xl font-bold text-white"></h2>
+            </div>
+        </div>
+        
+        <div class="p-5 space-y-6">
+            <p id="detail-desc" class="text-lg opacity-90 leading-relaxed"></p>
+            
+            <div class="space-y-3">
+                <h3 class="text-xl font-semibold flex items-center text-blue-500">
+                    <span class="mr-2">📝</span> Інгредієнти
+                </h3>
+                <ul id="detail-ingredients" class="list-disc list-inside pl-1 space-y-1.5 opacity-90 text-md">
+                    </ul>
+            </div>
+            
+            <div class="space-y-3 pb-6">
+                <h3 class="text-xl font-semibold flex items-center text-green-500">
+                    <span class="mr-2">👨‍🍳</span> Покрокове приготування
+                </h3>
+                <ol id="detail-steps" class="list-decimal list-inside pl-1 space-y-3 opacity-90 text-md counter-reset-step">
+                    </ol>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // База даних рецептів (безкоштовні картинки з Unsplash)
+        const recipes = [
+            {
+                id: 1,
+                title: 'Український Борщ',
+                desc: 'Класичний, насичений червоний борщ з яловичиною та квасолею.',
+                image: 'https://images.unsplash.com/photo-1625944111550-61014e74f17a?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    '500г яловичини', '300г капусти', '2 буряка', '3 картоплини', '1 морква', 
+                    '1 цибуля', '2 ст.л. томатної пасти', '1 банка квасолі (за бажанням)', 'Часник, зелень, сметана'
+                ],
+                steps: [
+                    'Зварити бульйон з яловичини (1.5-2 години).',
+                    'Нарізати картоплю кубиками, додати в бульйон.',
+                    'Зробити засмажку: обсмажити цибулю та моркву, додати натертий буряк, томатну пасту, протушкувати 10 хв.',
+                    'Додати засмажку в каструлю за 15 хв до готовності картоплі.',
+                    'Додати нашатковану капусту та квасолю, варити 5-7 хв.',
+                    'В кінці додати подрібнений часник та зелень. Вимкнути вогонь і дати настоятися 20 хв.'
+                ]
+            },
+            {
+                id: 2,
+                title: 'Вареники з картоплею',
+                desc: 'Ніжне тісто та ситна начинка з картопляного пюре та смаженої цибулі.',
+                image: 'https://images.unsplash.com/photo-1631627341334-034acac36389?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    'Тісто: 3 склянки борошна, 1 склянка води/кефіру, 1 яйце, щіпка солі.',
+                    'Начинка: 5-6 картоплин, 2 цибулини, вершкове масло, сіль, перець.'
+                ],
+                steps: [
+                    'Картоплю відварити і зробити пюре з додаванням вершкового масла.',
+                    'Дрібно нарізати цибулю, обсмажити до золотої скоринки. Половину додати в пюре, половину залишити.',
+                    'Замісити еластичне тісто. Дати йому відпочити 20 хв.',
+                    'Тонко розкатати тісто, вирізати кружечки.',
+                    'Викласти начинку, щільно защіпнути краї.',
+                    'Варити в підсоленому окропі 3-5 хв після того, як вони спливуть.',
+                    'Подавати зі смаженою цибулею та сметаною.'
+                ]
+            },
+            {
+                id: 3,
+                title: 'Голубці',
+                desc: 'Класичне поєднання капусти, рису та м’ясного фаршу в томатному соусі.',
+                image: 'https://images.unsplash.com/photo-1605234907297-f58c499f57d6?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    '1 велика капустина', '500г свинячо-яловичого фаршу', '1 склянка рису', '1 морква', 
+                    '1 цибуля', '3 ст.л. томатної пасти', '2 ст.л. сметани', 'Сіль, перець'
+                ],
+                steps: [
+                    'Рис відварити до напівготовності.',
+                    'Капустину підготувати (зняти жорсткі листи, вирізати качан), проварити в окропі 5-7 хв, щоб листя стало м’яким.',
+                    'Для начинки змішати фарш, рис, обсмажену цибулю з морквою, сіль та перець.',
+                    'Зрізати жорсткі прожилки з капустяного листя. Викласти начинку, загорнути конвертиком.',
+                    'Змішати томатну пасту, сметану та склянку води.',
+                    'Викласти голубці в глибоку каструлю або деко, полити соусом.',
+                    'Тушкувати під кришкою на невеликому вогні 1-1.5 години.'
+                ]
+            },
+            {
+                id: 4,
+                title: 'Деруни з часником',
+                desc: 'Хрусткі картопляні оладки, які найкраще смакують гарячими зі сметаною.',
+                image: 'https://images.unsplash.com/photo-1629737119286-f831343729e2?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    '5-6 великих картоплин', '1 цибулина', '1 яйце', '2-3 ст.л. борошна', 
+                    '1-2 зубчики часнику', 'Сіль, перець, олія для смаження.'
+                ],
+                steps: [
+                    'Картоплю та цибулю натерти на дрібній тертці.',
+                    'Віджати зайвий сік з картопляної маси.',
+                    'Додати яйце, борошно, пропущений через прес часник, сіль та перець. Добре перемішати.',
+                    'Викладати ложкою на добре розігріту сковорідку з олією.',
+                    'Смажити з обох сторін до золотої скоринки.',
+                    'Подавати зі сметаною або грибним соусом.'
+                ]
+            },
+             {
+                id: 5,
+                title: 'Сирники',
+                desc: 'Ніжні десертні оладки з сиру, які тануть у роті.',
+                image: 'https://images.unsplash.com/photo-1606752765377-f2038753239e?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    '400г домашнього сиру', '1 яйце', '3 ст.л. борошна', 
+                    '2 ст.л. цукру', 'Ванілін, щіпка солі.', 'Сметана або варення.'
+                ],
+                steps: [
+                    'Сир протерти через сито або добре розім’яти вилкою.',
+                    'Додати яйце, цукор, сіль, ванілін і добре перемішати.',
+                    'Додати борошно і замісити сирну масу (вона має бути трохи липкою).',
+                    'Сформувати невеликі шарики, обваляти в борошні і приплюснути.',
+                    'Смажити на середньому вогні до рум’яної скоринки (по 3-4 хв з кожного боку).'
+                ]
+            },
+            {
+                id: 6,
+                title: 'Котлети по-київськи',
+                desc: 'Класика з курячого філе та вершкового масла з зеленню всередині.',
+                image: 'https://images.unsplash.com/photo-1601672322527-024fef70f5e1?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    '2 курячих філе', '100г вершкового масла', 'Укроп, петрушка', 'Яйця, борошно, панірувальні сухарі.'
+                ],
+                steps: [
+                    'Масло змішати з зеленню та сіллю, сформувати два брусочки, заморозити.',
+                    'Куряче філе розрізати вздовж, добре відбити, посолити.',
+                    'Загорнути брусочок масла у філе, щоб не було щілин.',
+                    'Запанірувати: борошно -> яйце -> сухарі -> яйце -> сухарі.',
+                    'Обсмажити в фритюрі 3-5 хв, потім довести до готовності в духовці (180°C) 10-15 хв.'
+                ]
+            },
+            {
+                id: 7,
+                title: 'Холодець',
+                desc: 'Насичений м’ясний делікатес, який застигає без желатину.',
+                image: 'https://plus.unsplash.com/premium_photo-1672412854972-23c3182b87d2?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    'Свинячі ніжки', 'Яловичина', 'Курка', 'Морква, цибуля, часник', 'Лавровий лист, перець.'
+                ],
+                steps: [
+                    'М’ясо та ніжки замочити у воді на 3-4 години.',
+                    'Варити на дуже повільному вогні 5-7 годин (збирати жир).',
+                    'За 1 годину до кінця додати моркву та цибулю.',
+                    'Відокремити м’ясо від кісток, подрібнити, розкласти у форми.',
+                    'У бульйон додати часник, посолити, процідити.',
+                    'Залити м’ясо бульйоном, дати застигнути в холодильнику.'
+                ]
+            },
+             {
+                id: 8,
+                title: 'Зрази картопляні',
+                desc: 'Картопляні «пиріжки» з м’ясною або грибною начинкою.',
+                image: 'https://images.unsplash.com/photo-1610427845353-bd95f87b3558?q=80&w=600&auto=format&fit=crop',
+                ingredients: [
+                    'Картопляне пюре', 'Фарш м’ясний (або гриби)', 'Яйце, борошно', 'Цибуля.'
+                ],
+                steps: [
+                    'Зробити картопляне пюре (можна використовувати вчорашнє).',
+                    'Додати яйце та трохи борошна, замісити картопляне тісто.',
+                    'Зробити з картоплі коржик, покласти всередину начинку (обсмажений фарш з цибулею), защіпнути.',
+                    'Смажити на середньому вогні до золотої скоринки.'
+                ]
+            }
+        ];
+
+        // Рендеринг списку рецептів
+        const recipesGrid = document.getElementById('recipes-grid');
+        recipes.forEach(recipe => {
+            const card = `
+                <div class="recipe-card rounded-2xl overflow-hidden shadow-md cursor-pointer" onclick="openRecipe(${recipe.id})">
+                    <img src="${recipe.image}" alt="${recipe.title}" class="w-full h-32 object-cover">
+                    <div class="p-3">
+                        <h3 class="font-bold text-lg leading-tight mb-1">${recipe.title}</h3>
+                        <p class="text-xs opacity-70 line-clamp-2">${recipe.desc}</p>
+                    </div>
+                </div>
+            `;
+            recipesGrid.innerHTML += card;
+        });
+
+        // Відкриття детального рецепту
+        function openRecipe(id) {
+            const recipe = recipes.find(r => r.id === id);
+            if (!recipe) return;
+
+            document.getElementById('detail-image').src = recipe.image;
+            document.getElementById('detail-title').innerText = recipe.title;
+            document.getElementById('detail-desc').innerText = recipe.desc;
+
+            const ingrList = document.getElementById('detail-ingredients');
+            ingrList.innerHTML = recipe.ingredients.map(ing => `<li>${ing}</li>`).join('');
+
+            const stepsList = document.getElementById('detail-steps');
+            stepsList.innerHTML = recipe.steps.map(step => `<li>${step}</li>`).join('');
+
+            document.getElementById('recipe-detail').classList.add('active');
+            window.scrollTo(0, 0); // Прокрутка вгору
+
+            // Показуємо кнопку "Назад" у Телеграмі
+            tg.BackButton.show();
+            tg.BackButton.onClick(closeRecipe);
+        }
+
+        // Закриття рецепту
+        function closeRecipe() {
+            document.getElementById('recipe-detail').classList.remove('active');
+            tg.BackButton.hide();
+        }
+    </script>
+</body>
+</html>
